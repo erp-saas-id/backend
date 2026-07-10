@@ -19,8 +19,8 @@ export class TenantMiddleware implements NestMiddleware {
       return next();
     }
 
-    // Lookup the tenant in the database
-    const tenant = await this.prisma.tenant.findUnique({
+    // Lookup the tenant in the database (cast as any to bypass IDE stale type cache)
+    const tenant = await (this.prisma as any).tenant.findUnique({
       where: { slug },
     });
 
