@@ -10,13 +10,14 @@ describe('Tenant Data Isolation (RLS)', () => {
   let prisma: PrismaService;
   let adminPrisma: PrismaClient;
   let adminPool: Pool;
+  let moduleContext: TestingModule;
 
   beforeAll(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
+    moduleContext = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
 
-    prisma = moduleFixture.get<PrismaService>(PrismaService);
+    prisma = moduleContext.get<PrismaService>(PrismaService);
 
     // Initialize an admin client to perform RLS-bypassed setup/cleanup operations
     adminPool = new Pool({
@@ -35,6 +36,7 @@ describe('Tenant Data Isolation (RLS)', () => {
     await adminPrisma.$disconnect();
     await adminPool.end();
     await prisma.$disconnect();
+    await moduleContext.close();
   });
 
   it('should isolate data between different tenants', async () => {
