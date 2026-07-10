@@ -15,6 +15,7 @@ Setiap breaking change pada struktur response atau request menaikkan versi (`/ap
 ---
 
 ## 2. Format Response
+
 ### 2.1 Response Sukses
 
 ```json
@@ -29,6 +30,7 @@ Ketentuan:
 
 - `data` bertipe object untuk single resource, array untuk list resource.
 - `message` opsional, dipakai untuk aksi yang butuh konfirmasi teks (contoh: `"Product created"`).
+
 ### 2.2 Response Sukses — List/Paginated
 
 ```json
@@ -48,6 +50,7 @@ Ketentuan:
 
 - Query parameter: `?page=1&limit=20`.
 - Default `page=1`, `limit=20`, `limit` maksimum 100.
+
 ### 2.3 Response Error
 
 ```json
@@ -85,17 +88,17 @@ Ketentuan:
 
 ## 3. Konvensi HTTP Status Code
 
-|Kode|Kondisi|
-|---|---|
-|200|Request berhasil (GET, PATCH, DELETE)|
-|201|Resource berhasil dibuat (POST)|
-|400|Request malformed (format body salah, parameter tidak valid)|
-|401|Token tidak ada / tidak valid / expired|
-|403|Token valid, tapi permission tidak mencukupi|
-|404|Resource tidak ditemukan|
-|409|Konflik state (contoh: duplicate SKU, stok tidak mencukupi)|
-|422|Validasi input gagal (per-field)|
-|500|Internal server error|
+| Kode | Kondisi                                                      |
+| ---- | ------------------------------------------------------------ |
+| 200  | Request berhasil (GET, PATCH, DELETE)                        |
+| 201  | Resource berhasil dibuat (POST)                              |
+| 400  | Request malformed (format body salah, parameter tidak valid) |
+| 401  | Token tidak ada / tidak valid / expired                      |
+| 403  | Token valid, tapi permission tidak mencukupi                 |
+| 404  | Resource tidak ditemukan                                     |
+| 409  | Konflik state (contoh: duplicate SKU, stok tidak mencukupi)  |
+| 422  | Validasi input gagal (per-field)                             |
+| 500  | Internal server error                                        |
 
 ---
 
@@ -109,10 +112,10 @@ Ketentuan:
 
 ## 5. Header Wajib
 
-|Header|Keterangan|
-|---|---|
-|`Authorization`|tidak dipakai untuk auth utama (JWT ada di HTTP-Only Cookie), tersedia sebagai fallback untuk service-to-service call|
-|`X-Request-Id`|UUID per-request, digunakan untuk korelasi log dan tracing|
+| Header          | Keterangan                                                                                                            |
+| --------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `Authorization` | tidak dipakai untuk auth utama (JWT ada di HTTP-Only Cookie), tersedia sebagai fallback untuk service-to-service call |
+| `X-Request-Id`  | UUID per-request, digunakan untuk korelasi log dan tracing                                                            |
 
 Tenant context diresolusi dari subdomain, bukan header eksplisit (lihat `PRD.md` Bagian 5).
 

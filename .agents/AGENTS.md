@@ -32,16 +32,21 @@ Konvensi global untuk pengembangan **Decoupled Multi-Tenant ERP System**. Refere
 root-project/
 ├── frontend/
 ├── backend/
-├── docs/
-├── .agents/
-│   ├── AGENTS.md
-│   └── workflows/
-│       └── INSTRUCTION.md
-├── PRD.md
+│   ├── docs/
+│   │   └── API_CONTRACT.md
+│   ├── .agents/
+│   │   ├── AGENTS.md
+│   │   └── workflows/
+│   │       └── INSTRUCTION.md
+│   ├── PRD.md
+│   └── ...
+├── .github/
+│   └── profile/
+│       └── README.md
 └── docker-compose.yml
 ```
 
-- `docs/` berisi dokumen referensi teknis (`API_CONTRACT.md`, dokumen lain sesuai kebutuhan), di-load on-demand melalui `@path` syntax, bukan dibaca penuh di awal task.
+- `backend/docs/` berisi dokumen referensi teknis (`API_CONTRACT.md`), di-load on-demand melalui `@path` syntax, bukan dibaca penuh di awal task.
 - `frontend/` dan `backend/` adalah project independen, masing-masing dengan `package.json` dan `.env` sendiri.
 
 ---
