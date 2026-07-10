@@ -1,7 +1,7 @@
 # AGENTS.md
 
 > [!IMPORTANT]
-> Agent wajib mematuhi aturan global yang didefinisikan pada global configuration (`C:\Users\<nama user>\.gemini\config\agents\AGENTS.md`) serta aturan lokal dalam dokumen ini secara bersamaan tanpa kecuali.
+> Agent wajib mematuhi aturan global yang didefinisikan pada global configuration (`C:\Users\<nama user>\.gemini\config\AGENTS.md`) serta aturan lokal dalam dokumen ini secara bersamaan tanpa kecuali.
 
 Konvensi global untuk pengembangan **Decoupled Multi-Tenant ERP System**. Referensi requirement lengkap: `PRD.md`. Referensi API contract: `docs/API_CONTRACT.md`.
 
