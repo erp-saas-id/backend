@@ -1,0 +1,8 @@
+# Dependencies & Build
+node_modules/
+dist/
+coverage/
+
+# Prisma
+prisma/migrations/
+/generated/
