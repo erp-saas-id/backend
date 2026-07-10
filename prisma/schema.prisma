@@ -17,6 +17,7 @@ model Tenant {
   roles           Role[]
   rolePermissions RolePermission[]
   userRoles       UserRole[]
+  accounts        Account[]
 
   @@map("tenants")
 }
@@ -88,3 +89,19 @@ model UserRole {
   @@id([userId, roleId])
   @@map("user_roles")
 }
+
+model Account {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  code      String
+  name      String
+  type      String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, code])
+  @@map("accounts")
+}
+
