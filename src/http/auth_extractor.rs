@@ -20,6 +20,7 @@ pub struct AuthUser {
     pub user_id: Uuid,
     pub tenant_id: Uuid,
     pub tenant_slug: String,
+    pub request_id: Option<String>,
     pub roles: Vec<String>,
     pub permissions: HashSet<String>,
 }
@@ -48,10 +49,18 @@ impl FromRequestParts<AppState> for AuthUser {
             ));
         }
 
+        let request_id = parts
+            .headers
+            .get("x-request-id")
+            .and_then(|v| v.to_str().ok())
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
+
         Ok(Self {
             user_id: claims.sub,
             tenant_id: tenant.id,
             tenant_slug: tenant.slug,
+            request_id,
             roles: auth_data.roles,
             permissions: auth_data.permissions,
         })

@@ -76,6 +76,67 @@ async fn seed_tenant_bundle(
     .await
     .unwrap();
 
+    let product_id = Uuid::now_v7();
+    let warehouse_id = Uuid::now_v7();
+
+    sqlx::query(
+        "INSERT INTO products (id, tenant_id, sku, name, purchase_price, selling_price, min_stock) \
+         VALUES ($1, $2, $3, $4, 1000, 1500, 5)",
+    )
+    .bind(product_id)
+    .bind(tenant_id)
+    .bind(format!("SKU-{slug}"))
+    .bind("Produk Uji")
+    .execute(tx.conn())
+    .await
+    .unwrap();
+
+    sqlx::query("INSERT INTO warehouses (id, tenant_id, code, name) VALUES ($1, $2, $3, $4)")
+        .bind(warehouse_id)
+        .bind(tenant_id)
+        .bind("WH-01")
+        .bind("Gudang Utama")
+        .execute(tx.conn())
+        .await
+        .unwrap();
+
+    sqlx::query(
+        "INSERT INTO warehouse_stocks (id, tenant_id, warehouse_id, product_id, quantity) \
+         VALUES ($1, $2, $3, $4, 10)",
+    )
+    .bind(Uuid::now_v7())
+    .bind(tenant_id)
+    .bind(warehouse_id)
+    .bind(product_id)
+    .execute(tx.conn())
+    .await
+    .unwrap();
+
+    sqlx::query(
+        "INSERT INTO stock_movements (id, tenant_id, product_id, target_warehouse_id, movement_type, quantity_delta, created_by) \
+         VALUES ($1, $2, $3, $4, 'in', 10, $5)",
+    )
+    .bind(Uuid::now_v7())
+    .bind(tenant_id)
+    .bind(product_id)
+    .bind(warehouse_id)
+    .bind(user_id)
+    .execute(tx.conn())
+    .await
+    .unwrap();
+
+    sqlx::query(
+        "INSERT INTO audit_logs (id, tenant_id, actor_id, entity_type, entity_id, action) \
+         VALUES ($1, $2, $3, 'product', $4, 'product.created')",
+    )
+    .bind(Uuid::now_v7())
+    .bind(tenant_id)
+    .bind(user_id)
+    .bind(product_id)
+    .execute(tx.conn())
+    .await
+    .unwrap();
+
     tx.commit().await.unwrap();
     (user_id, role_id, account_id)
 }
@@ -114,6 +175,11 @@ async fn enforces_rls_isolation_across_core_tables() {
         "role_permissions",
         "user_roles",
         "accounts",
+        "products",
+        "warehouses",
+        "warehouse_stocks",
+        "stock_movements",
+        "audit_logs",
     ];
 
     let mut tx_a = TenantTx::begin(&ctx.app_pool, tenant_a).await.unwrap();
