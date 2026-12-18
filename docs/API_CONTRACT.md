@@ -1,6 +1,6 @@
 # API Contract & Response Standardization
 
-Referensi kebutuhan fungsional: `PRD.md` Bagian 4 dan 5.
+Referensi kebutuhan fungsional: `PRD.md` Bagian 4 dan 5. Skema basis data: `docs/database/ERD.md`.
 
 ---
 
@@ -16,7 +16,7 @@ Pada lingkungan lokal pengembangan terminal host:
 http://{tenant-slug}.localhost:28080/api/v1
 ```
 
-Setiap breaking change pada struktur response atau request menaikkan versi (`/api/v2`). Seluruh endpoint yang tidak terdaftar mengembalikan HTTP `404` dalam format JSON error standar.
+Setiap perubahan yang memutus kompatibilitas struktur request atau response menaikkan versi prefix menjadi `/api/v2`. Rute di bawah `/api/v1` atau di luar prefix yang tidak terdaftar mengembalikan HTTP `404` dalam amplop JSON standar.
 
 ---
 
@@ -32,10 +32,7 @@ Setiap breaking change pada struktur response atau request menaikkan versi (`/ap
 }
 ```
 
-Ketentuan:
-
-- `data` bertipe object untuk single resource atau array untuk list resource.
-- `message` bersifat opsional (disertakan pada mutasi atau aksi konfirmasi; dihilangkan saat tidak diperlukan).
+Field `data` berbentuk object untuk resource tunggal atau array untuk daftar resource, sedangkan `message` bersifat opsional dan hanya disertakan pada aksi mutasi yang memerlukan teks konfirmasi.
 
 ### 2.2 Response Sukses: List / Paginated
 
@@ -52,10 +49,7 @@ Ketentuan:
 }
 ```
 
-Ketentuan:
-
-- Query parameter: `?page=1&limit=20`.
-- Default `page=1`, `limit=20`, dan `limit` maksimum `100` (nilai di luar rentang ditolak dengan `422` atau dibatasi sesuai validasi DTO).
+Query parameter paginasi memakai `?page=1&limit=20` dengan nilai bawaan `page=1`, `limit=20`, dan batas maksimal `limit=100`. Parameter di luar rentang menghasilkan respons validasi `422`.
 
 ### 2.3 Response Error
 
@@ -69,7 +63,7 @@ Ketentuan:
 }
 ```
 
-Response error validasi (`errors` berisi array):
+Contoh respons galat validasi (`errors` berisi array per field):
 
 ```json
 {
@@ -84,11 +78,7 @@ Response error validasi (`errors` berisi array):
 }
 ```
 
-Ketentuan:
-
-- `errors: null` untuk error tanpa rincian per-field (`400`, `401`, `403`, `404`, `409`, `500`).
-- `errors: array` (`[{ "field", "message" }]`) untuk galat validasi input (`422`).
-- Nama tipe galat internal atau detail SQL tidak pernah dimasukkan ke body response dan hanya dicatat di server-side structured log bersama `request_id`.
+Field `errors` bernilai `null` pada galat non-validasi (`400`, `401`, `403`, `404`, `409`, `500`), dan berbentuk array objek `{ "field", "message" }` (termasuk path bertingkat seperti `items[0].quantity`) pada galat `422`. Nama tipe galat internal serta rincian SQL tidak pernah dimuat di body JSON dan hanya dicatat pada structured log server bersama `X-Request-Id`.
 
 ---
 
@@ -96,32 +86,30 @@ Ketentuan:
 
 | Kode | Kondisi |
 | :--- | :--- |
-| `200` | Request berhasil (`GET`, `PATCH`, `PUT`, `DELETE`, serta `POST` login/logout/refresh-token/void) |
-| `201` | Resource baru berhasil dibuat (`POST` register, create resource) |
-| `400` | Request malformed (JSON invalid, UUID path invalid, konflik host subdomain vs `X-Tenant-Slug`) |
-| `401` | Token tidak ada, tidak valid, expired, refresh token dicabut/reused, atau mismatch tenant |
-| `403` | Token valid, tetapi permission tidak mencukupi atau tenant tidak aktif |
-| `404` | Resource atau tenant tidak ditemukan |
-| `409` | Konflik state (duplicate slug/email/SKU/kode, stok kurang, proteksi Owner/akun sistem) |
+| `200` | Permintaan berhasil (`GET`, `PATCH`, `PUT`, `DELETE`, serta `POST` login, logout, refresh-token, dan void) |
+| `201` | Resource baru berhasil dibuat (`POST` registrasi dan pembuatan resource) |
+| `400` | Request tidak valid (JSON cacat, UUID path tidak valid, atau konflik subdomain vs `X-Tenant-Slug`) |
+| `401` | Token tidak ada, tidak valid, kedaluwarsa, refresh token dipakai ulang, atau token tidak cocok dengan tenant |
+| `403` | Token valid tetapi izin tidak mencukupi atau status tenant nonaktif |
+| `404` | Resource, route, atau tenant tidak ditemukan |
+| `409` | Konflik state bisnis (duplikat slug/email/SKU/kode, stok kurang, proteksi Owner terakhir, atau proteksi akun sistem) |
 | `422` | Validasi skema input gagal (per-field) |
-| `500` | Internal server error |
+| `500` | Galat internal server |
 
 ---
 
 ## 4. Konvensi Naming, Header, & Resolusi Tenant
 
-- Resource plural, lowercase, kebab-case untuk multi-kata: `/stock-movements`, `/journal-entries`, `/audit-logs`.
-- Nested resource untuk relasi tenant-scoped: `/warehouses/{warehouseId}/stocks`, `/roles/{id}/permissions`, `/users/{id}/roles`.
-- Action non-CRUD sebagai sub-path verb: `/invoices/{id}/void`, `/auth/refresh-token`.
+Resource memakai bentuk jamak, huruf kecil, dan `kebab-case` untuk multi-kata (`/stock-movements`, `/journal-entries`, `/audit-logs`). Relasi bersarang berada di bawah entitas induk (`/warehouses/{warehouseId}/stocks`, `/roles/{id}/permissions`, `/users/{id}/roles`), sedangkan aksi non-CRUD memakai sub-path kata kerja (`/invoices/{id}/void`, `/auth/refresh-token`).
 
 | Header | Keterangan |
 | :--- | :--- |
-| `Host` | Sumber utama resolusi tenant lewat subdomain `{slug}.{BASE_DOMAIN}` atau `{slug}.localhost` (port dihapus otomatis) |
-| `X-Tenant-Slug` | Fallback kondisional saat `Host` adalah apex/`localhost` dan `TRUST_TENANT_HEADER=true`; konflik dengan subdomain `Host` menghasilkan `400` |
-| `Authorization` | Fallback `Bearer <access_token>` ketika cookie `access_token` tidak dikirim (mis. integrasi antar layanan) |
-| `X-Request-Id` | UUID per-request (diteruskan bila valid dari klien, atau dibangkitkan UUID v7 baru dan dikembalikan pada response header) |
+| `Host` | Sumber utama resolusi tenant dari subdomain `{slug}.{BASE_DOMAIN}` atau `{slug}.localhost` (port dihapus otomatis) |
+| `X-Tenant-Slug` | Fallback kondisional saat `Host` adalah apex/`localhost` dan `TRUST_TENANT_HEADER=true`; konflik dengan subdomain `Host` ditolak dengan `400` |
+| `Authorization` | Fallback `Bearer <access_token>` ketika cookie `access_token` tidak dikirim oleh klien |
+| `X-Request-Id` | UUID korelasi per permintaan (diteruskan bila dikirim klien dalam format UUID valid, atau dibangkitkan UUID v7 baru) |
 
-Cookie autentikasi:
+Pengaturan cookie autentikasi:
 
 - `access_token`: `HttpOnly`, `SameSite=Lax`, `Path=/`, `Max-Age=900`, `Secure` mengikuti `COOKIE_SECURE`.
 - `refresh_token`: `HttpOnly`, `SameSite=Lax`, `Path=/api/v1/auth`, `Max-Age=604800`, `Secure` mengikuti `COOKIE_SECURE`.
@@ -130,9 +118,7 @@ Cookie autentikasi:
 
 ## 5. Konvensi Request & Response Body
 
-- Penamaan field JSON: `camelCase`.
-- Tanggal/waktu: ISO 8601 UTC (`2026-07-10T10:00:00.000Z`).
-- Angka moneter: integer utuh dalam satuan terkecil (`BIGINT`, mis. Rupiah penuh tanpa desimal).
+Penamaan seluruh field JSON memakai `camelCase`, stempel waktu memakai format ISO 8601 UTC (`2026-07-10T10:00:00.000Z`), dan seluruh angka moneter memakai integer utuh pada satuan terkecil (`BIGINT`) tanpa tipe floating-point.
 
 ---
 
@@ -158,7 +144,7 @@ Cookie autentikasi:
 
 ### 6.3 RBAC & Manajemen User Tenant
 
-Seluruh permission memakai format atomik `module:resource:action` tanpa `:manage` dan dievaluasi dengan logika default `AND`.
+Seluruh izin memakai format atomik `module:resource:action` tanpa `:manage` dan dievaluasi dengan logika default `AND`.
 
 | Metode & Jalur | Permission Wajib | Status Sukses |
 | :--- | :--- | :--- |

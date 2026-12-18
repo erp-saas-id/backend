@@ -1,9 +1,8 @@
 # AGENTS.md
 
-> [!IMPORTANT]
-> Agent wajib mematuhi aturan global pada `~/.gemini/config/AGENTS.md` (atau `%USERPROFILE%\.gemini\config\AGENTS.md` di Windows) serta aturan lokal dalam dokumen ini secara bersamaan tanpa kecuali.
+Agent wajib mematuhi konfigurasi global agen yang aktif serta seluruh aturan lokal dalam dokumen ini dan folder `.agents/rules/` secara bersamaan tanpa pengecualian. Seluruh acuan di bawah memakai jalur relatif dari root repositori `backend/` agar tetap portabel di Linux, macOS, dan Windows.
 
-Konvensi global untuk pengembangan **Decoupled Multi-Tenant ERP System**. Referensi kebutuhan produk: `PRD.md`. Referensi kontrak API: `docs/API_CONTRACT.md`.
+Referensi kebutuhan produk: `PRD.md`. Referensi kontrak API: `docs/API_CONTRACT.md`. Referensi skema basis data: `docs/database/ERD.md`.
 
 ---
 
@@ -19,94 +18,31 @@ Konvensi global untuk pengembangan **Decoupled Multi-Tenant ERP System**. Refere
 
 ---
 
-## 2. Environment Development
+## 2. Environment Development & Port Layanan
 
-- Service Docker opsional pada root `docker-compose.yml`: `postgres` (`127.0.0.1:25432`) dan `redis` (`127.0.0.1:26379`).
-- Pengembangan harian lokal dapat memakai shared Docker workstation (`127.0.0.1:5432` dan `127.0.0.1:6379`) lewat konfigurasi `backend/.env`.
-- Aplikasi backend (`127.0.0.1:28080`) dan frontend (`127.0.0.1:23000`) dijalankan native di terminal host, bukan di dalam container aplikasi.
+- Service Docker opsional pada root workspace (`../docker-compose.yml`): `postgres` pada `127.0.0.1:25432` dan `redis` pada `127.0.0.1:26379`.
+- Pengembangan harian lokal dapat memakai shared Docker workstation (`127.0.0.1:5432` dan `127.0.0.1:6379`) lewat konfigurasi `.env`.
+- Aplikasi backend (`127.0.0.1:28080`) dijalankan native di terminal host tanpa container aplikasi.
 
 ---
 
-## 3. Struktur Folder
+## 3. Struktur Folder & Aturan Lokal
 
 ```text
-root-project/
-├── frontend/
-├── backend/
-│   ├── migrations/
-│   ├── docs/
-│   │   └── API_CONTRACT.md
-│   ├── src/
-│   │   ├── bin/
-│   │   ├── cache/
-│   │   ├── db/
-│   │   ├── http/
-│   │   └── modules/
-│   ├── tests/
-│   ├── .agents/
-│   │   ├── AGENTS.md
-│   │   └── workflows/
-│   │       └── INSTRUCTION.md
-│   ├── Cargo.toml
-│   ├── PRD.md
-│   └── README.md
-├── .github/
-│   └── profile/
-│       └── README.md
-├── README.md
-└── docker-compose.yml
+.agents/
+├── AGENTS.md
+├── rules/
+│   ├── standar-rust-dan-basis-data.md
+│   └── workflow-dan-dokumentasi.md
+└── workflows/
+    └── INSTRUCTION.md
 ```
 
-- `backend/docs/` berisi dokumen referensi teknis (`API_CONTRACT.md`).
-- `frontend/` dan `backend/` adalah proyek independen dengan manifest dan `.env` sendiri.
+Rincian aturan arsitektur kode dan basis data tersedia pada `.agents/rules/standar-rust-dan-basis-data.md`, sedangkan aturan Git, hook `.githooks/`, dan standar penulisan dokumen tersedia pada `.agents/rules/workflow-dan-dokumentasi.md`.
 
 ---
 
-## 4. Konvensi Backend (Rust + Axum + SQLx)
+## 4. Batasan Eksekusi
 
-- Pattern layer: Handler (`routes.rs`) -> Service (`service.rs`) -> Repository (`repo.rs`). Kueri basis data tidak boleh ditempatkan di handler, dan logika bisnis serta aturan transaksi tidak boleh ditempatkan di handler.
-- Konteks tenant dioper eksplisit lewat extractor `TenantContext` dan dibungkus ke `TenantTx::begin(&pool, tenant_id)` yang langsung mengeksekusi parameterized `SELECT set_config('app.current_tenant_id', $1, true)` pada transaksi yang sama.
-- Dilarang memakai `SELECT *` pada kueri aplikasi; sebutkan seluruh kolom secara eksplisit dan gunakan query terketik `sqlx::query_as`.
-- Otorisasi endpoint wajib menggunakan guard granular permission (`require_all_permissions` / `require_any_permissions`) berbasis Redis cache tanpa `:manage` dan memeriksa kecocokan `claims.tenant_id == tenant.id`.
-- Mutasi stok wajib dijalankan dalam `TenantTx` dengan penguncian baris `SELECT ... FOR UPDATE` dalam urutan deterministik `(warehouse_id ASC, product_id ASC)` dan mencatat `audit_logs` pada transaksi yang sama.
-- Invoice dan jurnal akuntansi double-entry dibuat secara synchronous dalam satu `TenantTx`, tanpa Event Emitter asinkron.
-- Format response wajib mematuhi `docs/API_CONTRACT.md` (`/api/v1`, JSON `camelCase`, angka moneter integer `BIGINT`).
-- Seluruh berkas baru mematuhi batas baris SRP (`routes.rs` <= 350, `service.rs` <= 450, `repo.rs` <= 500, fungsi <= 50 baris) tanpa trait 1:1 spekulatif.
-
----
-
-## 5. Konvensi Frontend (Next.js)
-
-- Resolusi tenant: subdomain middleware, tidak menggunakan dynamic route `[tenantId]`.
-- State management global: Zustand. State lokal komponen tetap memakai `useState`/`useReducer`.
-- Komponen UI: Shadcn/ui sebagai basis, kustomisasi lewat Tailwind, tidak membuat komponen UI dasar dari nol jika varian Shadcn/ui tersedia.
-
----
-
-## 6. Git Workflow
-
-- Commit lokal dilakukan per cakupan logis tanpa perlu persetujuan terpisah setelah rencana disetujui.
-- Push ke remote wajib persetujuan eksplisit dari pengguna.
-- Sebelum eksekusi task yang membuat branch, konfirmasi nama branch ke pengguna terlebih dahulu.
-- Format commit: Conventional Commits Bahasa Indonesia imperatif (`feat:`, `fix:`, `chore:`, `docs:`, `test:`).
-- Jalankan `cargo fmt --check` dan `cargo clippy --all-targets --all-features -- -D warnings` sebelum commit.
-
----
-
-## 7. Efisiensi Konteks
-
-- Baca hanya berkas yang relevan dengan tugas berjalan, bukan seluruh isi `docs/` secara sekaligus.
-- Rujuk dokumen teknis (`API_CONTRACT.md`, `PRD.md`) sesuai kebutuhan bagian yang dikerjakan.
-
----
-
-## 8. Batasan Eksekusi
-
-- Implementasi mengikuti tahapan pada `INSTRUCTION.md`, tidak melompati tahapan tanpa instruksi atau persetujuan pengguna.
-- Perubahan keputusan arsitektur (strategi multi-tenancy, stack backend, model permission, format response) wajib memperbarui `PRD.md` dan `API_CONTRACT.md` beriringan sebelum atau bersamaan dengan implementasi.
-
-## Referensi Dokumen
-
-- Requirement lengkap: @PRD.md
-- Kontrak API & format response: @docs/API_CONTRACT.md
-- Tahapan implementasi: @.agents/workflows/INSTRUCTION.md
+- Implementasi mengikuti tahapan pada `.agents/workflows/INSTRUCTION.md` dan hanya dimulai dari branch baru selain `main`/`master`.
+- Perubahan keputusan arsitektur (strategi multi-tenancy, model permission, format response, atau skema tabel) wajib memperbarui `PRD.md`, `docs/API_CONTRACT.md`, dan `docs/database/ERD.md` beriringan.

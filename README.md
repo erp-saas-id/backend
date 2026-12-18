@@ -1,35 +1,43 @@
 # ERP SaaS ID Backend
 
-Layanan REST API multi-tenant untuk sistem ERP SaaS menggunakan Rust (`axum`, `tower`, `tower-http`), PostgreSQL 16 (Row-Level Security via `sqlx`), dan Redis 8 (`ConnectionManager`).
+Layanan REST API multi-tenant untuk sistem ERP berbasis Rust (`axum`, `tower`, `tower-http`), PostgreSQL 16 melalui `sqlx`, dan Redis 8.
 
-## Arsitektur Singkat
+## Arsitektur Layanan
 
-- **Multi-Tenancy**: shared database dan shared table dengan `tenant_id`, dijaga oleh PostgreSQL `FORCE ROW LEVEL SECURITY` (`USING` dan `WITH CHECK`) memakai role runtime non-superuser `erp_app_user`. Resolusi tenant membaca subdomain header `Host` (dengan fallback kondisional `X-Tenant-Slug` saat akses apex lokal) dan di-cache di Redis.
-- **Autentikasi & RBAC**: hashing `Argon2id`, Access JWT 15 menit via HTTP-Only cookie atau `Authorization: Bearer`, Opaque Refresh Token 256-bit terotasi di Redis dengan deteksi reuse, serta 33 permission atomik format `module:resource:action` yang dievaluasi dari Redis cache.
-- **Domain Inti**: manajemen Tenant, Autentikasi & RBAC/Users, Inventaris & Multi-Warehouse (mutasi stok atomik `FOR UPDATE`), Penjualan & Buku Besar Double-Entry synchronous, Chart of Accounts, Neraca Saldo, serta Audit Log.
+Isolasi data antar perusahaan dijalankan melalui skema basis data bersama (`shared database, shared table`) dengan kolom `tenant_id` yang dijaga oleh kebijakan `FORCE ROW LEVEL SECURITY` PostgreSQL pada koneksi aplikasi non-superuser `erp_app_user`. Resolusi identitas tenant dibaca dari subdomain header `Host` beserta dukungan header `X-Tenant-Slug` saat akses lokal atau apex, kemudian hasilnya disimpan di Redis.
+
+Lapisan autentikasi memakai hashing `Argon2id`, token akses JWT HS256 berumur 15 menit melalui cookie HTTP-Only atau header `Authorization: Bearer`, serta opaque refresh token 256-bit ter-hash SHA-256 dengan mekanisme rotasi dan deteksi pemakaian ulang. Otorisasi endpoint memeriksa 38 izin atomik berformat `module:resource:action` langsung terhadap cache izin di Redis sehingga pencabutan akses berlaku seketika.
+
+Cakupan modul bisnis yang berjalan mencakup manajemen profil tenant, autentikasi dan RBAC beserta manajemen role serta pengguna, inventaris produk (SKU) dan multi-gudang dengan mutasi stok terkunci deterministik `FOR UPDATE`, penjualan dengan pembuatan jurnal buku besar double-entry secara synchronous, Chart of Accounts, laporan neraca saldo, dan pencatatan jejak audit.
 
 ## Prasyarat Runtime
 
-- Rust toolchain (`rustc` & `cargo`)
+- Toolchain Rust (`rustc` dan `cargo`)
 - `sqlx-cli` dengan fitur `postgres`
-- PostgreSQL 16 dan Redis 8 (melalui shared Docker lokal pada `5432`/`6379` atau `docker compose up -d` pada port `25432`/`26379`)
+- PostgreSQL 16 dan Redis 8 (melalui layanan shared Docker lokal di `127.0.0.1:5432` dan `127.0.0.1:6379`, atau container proyek terisolasi pada port `25432` dan `26379`)
 
 ## Konfigurasi & Menjalankan Lokal
 
-1. Salin berkas contoh environment dan isi seluruh variabel kredensial pada `.env`:
+1. Aktifkan Git hook repositori agar proteksi cabang dan pengecekan format berjalan otomatis di Linux, macOS, maupun Windows (Git Bash):
+
+```bash
+git config core.hooksPath .githooks
+```
+
+2. Salin berkas contoh environment dan isi variabel kredensial pada `.env`:
 
 ```bash
 cp .env.example .env
 ```
 
-2. Buat role runtime non-superuser `erp_app_user` dan jalankan migrasi skema PostgreSQL:
+3. Siapkan role runtime `erp_app_user` (`NOBYPASSRLS`) dan jalankan migrasi skema basis data:
 
 ```bash
 cargo run --bin db_init
 sqlx migrate run
 ```
 
-3. Jalankan server API dari terminal (default mendengarkan di `127.0.0.1:28080`):
+4. Jalankan server API dari terminal host (default mendengarkan di `127.0.0.1:28080`):
 
 ```bash
 cargo run
@@ -45,9 +53,10 @@ cargo test --test '*' -- --test-threads=1
 cargo build
 ```
 
-## Dokumentasi API
+## Referensi Teknis
 
-Kontrak lengkap format JSON, status kode HTTP, cookie, dan daftar endpoint `/api/v1` tersedia di [docs/API_CONTRACT.md](docs/API_CONTRACT.md).
+- Kontrak endpoint REST API, format payload JSON, cookie, dan kode status tersedia pada [docs/API_CONTRACT.md](docs/API_CONTRACT.md).
+- Skema relasi entitas basis data serta cakupan RLS tersedia pada [docs/database/ERD.md](docs/database/ERD.md).
 
 ## Lisensi
 
