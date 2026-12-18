@@ -20,16 +20,16 @@
 - [x] Endpoint manajemen profil tenant, katalog permission, CRUD role + permission, serta CRUD user + proteksi `Owner` terakhir
 - [x] Standarisasi response sesuai `docs/API_CONTRACT.md` serta verifikasi Auth & RBAC
 
-## [PARSIAL: BACKEND SELESAI] Tahap 3: Inventaris & Frontend Dasar
+## [SELESAI] Tahap 3: Inventaris & Frontend Dasar
 
 - [x] Modul Produk (SKU) (CRUD, harga beli/jual integer, stok minimum, proteksi hapus)
 - [x] Modul Multi-Warehouse (CRUD gudang, stok per produk per gudang, indikator `isLowStock`)
 - [x] Modul Mutasi Stok (transaksi atomik + row lock deterministik `FOR UPDATE`, uji konkurensi & transfer paralel, soft-delete manual)
-- [ ] Inisialisasi proyek Next.js (`frontend/` pada port `23000`)
-- [ ] Implementasi subdomain middleware untuk resolusi tenant di frontend
-- [ ] UI dasar: halaman login, dashboard, daftar produk, daftar gudang
+- [x] Inisialisasi proyek Next.js (`frontend/` pada port `23000`)
+- [x] Implementasi subdomain middleware untuk resolusi tenant di frontend
+- [x] UI dasar: halaman login, dashboard, daftar produk, daftar gudang
 
-## [SELESAI BACKEND] Tahap 4: Penjualan, Akuntansi Double-Entry, & Audit Log
+## [SELESAI] Tahap 4: Penjualan, Akuntansi Double-Entry, & Audit Log
 
 - [x] Modul Chart of Accounts (CRUD akun manual oleh Owner/Manager + proteksi akun sistem & akun terpakai)
 - [x] Modul Invoice Penjualan (`cash`/`credit`, potong stok atomik, pembatalan `void`, soft-delete `voided`)
