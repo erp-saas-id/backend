@@ -31,10 +31,10 @@ impl TestContext {
         {
             config.database_url = SecretString::from(test_db);
         }
-        let test_redis_url = env::var("TEST_REDIS_URL")
-            .ok()
-            .filter(|v| !v.trim().is_empty())
-            .unwrap_or_else(|| "redis://127.0.0.1:6379/1".to_string());
+        let test_redis_url = resolve_test_redis_url(
+            env::var("TEST_REDIS_URL").ok().as_deref(),
+            env::var("REDIS_URL").ok().as_deref(),
+        );
         config.redis_url = SecretString::from(test_redis_url);
 
         let admin_url = env::var("TEST_MIGRATION_DATABASE_URL")
@@ -202,4 +202,79 @@ pub async fn login_cookies(
     let access = extract_cookie_value(&headers, "access_token").expect("missing access_token");
     let refresh = extract_cookie_value(&headers, "refresh_token").expect("missing refresh_token");
     (access, refresh, body)
+}
+
+pub fn resolve_test_redis_url(test_redis_url: Option<&str>, redis_url: Option<&str>) -> String {
+    if let Some(explicit) = test_redis_url.map(str::trim).filter(|v| !v.is_empty()) {
+        return explicit.to_string();
+    }
+    if let Some(base) = redis_url.map(str::trim).filter(|v| !v.is_empty()) {
+        let (without_query, query) = match base.split_once('?') {
+            Some((prefix, q)) => (prefix, Some(q)),
+            None => (base, None),
+        };
+        let base_path = match without_query.split_once("://") {
+            Some((scheme, rest)) => {
+                let authority = rest.split('/').next().unwrap_or(rest);
+                format!("{scheme}://{authority}/1")
+            }
+            None => format!("{}/1", without_query.trim_end_matches('/')),
+        };
+        return match query {
+            Some(q) if !q.is_empty() => format!("{base_path}?{q}"),
+            _ => base_path,
+        };
+    }
+    "redis://127.0.0.1:26379/1".to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::resolve_test_redis_url;
+
+    #[test]
+    fn explicit_test_redis_url_takes_precedence() {
+        assert_eq!(
+            resolve_test_redis_url(
+                Some("  redis://127.0.0.1:26379/5  "),
+                Some("redis://127.0.0.1:26379/0"),
+            ),
+            "redis://127.0.0.1:26379/5"
+        );
+    }
+
+    #[test]
+    fn derives_db_one_from_redis_url_without_or_with_db_path() {
+        assert_eq!(
+            resolve_test_redis_url(None, Some("redis://127.0.0.1:26379")),
+            "redis://127.0.0.1:26379/1"
+        );
+        assert_eq!(
+            resolve_test_redis_url(Some("   "), Some("redis://127.0.0.1:26379/0")),
+            "redis://127.0.0.1:26379/1"
+        );
+    }
+
+    #[test]
+    fn preserves_credentials_scheme_and_query_string_when_deriving_db_one() {
+        assert_eq!(
+            resolve_test_redis_url(
+                None,
+                Some("rediss://user:secret@cache.internal:26379/3?protocol=resp3"),
+            ),
+            "rediss://user:secret@cache.internal:26379/1?protocol=resp3"
+        );
+    }
+
+    #[test]
+    fn falls_back_to_project_compose_redis_port_when_unset() {
+        assert_eq!(
+            resolve_test_redis_url(None, None),
+            "redis://127.0.0.1:26379/1"
+        );
+        assert_eq!(
+            resolve_test_redis_url(Some(""), Some("  ")),
+            "redis://127.0.0.1:26379/1"
+        );
+    }
 }

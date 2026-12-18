@@ -77,7 +77,7 @@ Entitas transaksional (`stock_movements`, `invoices`, `journal_entries`) menerap
 
 ## 6. Environment Development
 
-Pengembangan harian menggunakan layanan shared Docker lokal (`local-postgres` pada `127.0.0.1:5432` dan `local-redis` pada `127.0.0.1:6379`) melalui konfigurasi `backend/.env`. Root workspace juga menyediakan `docker-compose.yml` khusus proyek yang menyalakan `postgres` pada port host `25432` dan `redis` pada port host `26379` agar tidak bentrok dengan container lain. Layanan aplikasi berjalan native langsung dari terminal host pada port `28080` untuk backend Rust dan alokasi port `23000` untuk rencana frontend Next.js.
+Layanan infrastruktur lokal menggunakan `docker-compose.yml` pada root workspace yang menjalankan `postgres` pada `127.0.0.1:25432` dan `redis` pada `127.0.0.1:26379` melalui konfigurasi `backend/.env`. Layanan aplikasi berjalan native langsung dari terminal host pada port `28080` untuk backend Rust dan port `23000` untuk frontend Next.js.
 
 ## 7. Struktur Folder
 
@@ -92,16 +92,21 @@ root-project/
 │   ├── .githooks/
 │   ├── docs/
 │   │   ├── API_CONTRACT.md
+│   │   ├── adr/
 │   │   └── database/
 │   │       └── ERD.md
-│   ├── migrations/
-│   ├── src/
-│   │   ├── bin/
-│   │   ├── cache/
-│   │   ├── db/
-│   │   ├── http/
-│   │   └── modules/
-│   ├── tests/
+│   ├── services/
+│   │   └── monolith/
+│   │       ├── Cargo.toml
+│   │       ├── README.md
+│   │       ├── migrations/
+│   │       ├── src/
+│   │       │   ├── bin/
+│   │       │   ├── cache/
+│   │       │   ├── db/
+│   │       │   ├── http/
+│   │       │   └── modules/
+│   │       └── tests/
 │   ├── Cargo.toml
 │   ├── PRD.md
 │   └── README.md

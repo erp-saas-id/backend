@@ -19,6 +19,6 @@ while read -r local_ref local_sha remote_ref remote_sha; do
 done
 
 if [ "$has_branch_push" -eq 1 ] && command -v cargo >/dev/null 2>&1; then
-    cargo fmt --check
-    cargo clippy --all-targets --all-features -- -D warnings
+    cargo fmt --all --check
+    cargo clippy --workspace --all-targets --all-features -- -D warnings
 fi
