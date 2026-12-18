@@ -77,7 +77,8 @@ impl TestContext {
 
     pub async fn reset(&self) {
         sqlx::raw_sql(
-            "TRUNCATE TABLE accounts, user_roles, role_permissions, roles, users, tenants CASCADE",
+            "TRUNCATE TABLE audit_logs, stock_movements, warehouse_stocks, warehouses, products, \
+             accounts, user_roles, role_permissions, roles, users, tenants CASCADE",
         )
         .execute(&self.admin_pool)
         .await
