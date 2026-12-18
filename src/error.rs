@@ -10,7 +10,7 @@ use axum::{
 use chrono::Utc;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use thiserror::Error;
-use validator::{Validate, ValidationErrors};
+use validator::{Validate, ValidationErrors, ValidationErrorsKind};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -49,24 +49,8 @@ pub enum AppError {
 
 impl AppError {
     pub fn from_validation(errors: ValidationErrors) -> Self {
-        let mut items: Vec<FieldError> = errors
-            .field_errors()
-            .into_iter()
-            .flat_map(|(field, errs)| {
-                let camel_field = to_camel_case(field.as_ref());
-                errs.iter().map(move |err| {
-                    let message = err
-                        .message
-                        .as_ref()
-                        .map(|m| m.to_string())
-                        .unwrap_or_else(|| format!("{camel_field} is invalid"));
-                    FieldError {
-                        field: camel_field.clone(),
-                        message,
-                    }
-                })
-            })
-            .collect();
+        let mut items = Vec::new();
+        collect_validation_errors("", &errors, &mut items);
         items.sort_by(|a, b| a.field.cmp(&b.field).then(a.message.cmp(&b.message)));
         Self::Validation(items)
     }
@@ -205,6 +189,45 @@ where
                     AppError::BadRequest(format!("Parameter path tidak valid: {}", err.body_text()))
                 })?;
         Ok(Self(value))
+    }
+}
+
+pub fn collect_validation_errors(
+    prefix: &str,
+    errors: &ValidationErrors,
+    out: &mut Vec<FieldError>,
+) {
+    for (field, kind) in errors.errors() {
+        let camel = to_camel_case(field.as_ref());
+        let full_field = if prefix.is_empty() {
+            camel
+        } else {
+            format!("{prefix}.{camel}")
+        };
+        match kind {
+            ValidationErrorsKind::Field(errs) => {
+                for err in errs {
+                    let message = err
+                        .message
+                        .as_ref()
+                        .map(|m| m.to_string())
+                        .unwrap_or_else(|| format!("{full_field} is invalid"));
+                    out.push(FieldError {
+                        field: full_field.clone(),
+                        message,
+                    });
+                }
+            }
+            ValidationErrorsKind::Struct(nested) => {
+                collect_validation_errors(&full_field, nested, out);
+            }
+            ValidationErrorsKind::List(map) => {
+                for (idx, nested) in map {
+                    let item_prefix = format!("{full_field}[{idx}]");
+                    collect_validation_errors(&item_prefix, nested, out);
+                }
+            }
+        }
     }
 }
 
