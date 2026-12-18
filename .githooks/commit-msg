@@ -1,0 +1,55 @@
+#!/bin/sh
+set -eu
+LC_ALL=C
+export LC_ALL
+
+msg_file=$1
+IFS= read -r subject < "$msg_file" || subject=""
+cr=$(printf '\r')
+subject=${subject%"$cr"}
+
+case "$subject" in
+    Merge\ *|Revert\ *)
+        exit 0
+        ;;
+esac
+
+em=$(printf '\342\200\224')
+en=$(printf '\342\200\223')
+case "$subject" in
+    *"$em"*|*"$en"*)
+        echo "Subjek commit dilarang memuat tanda pisah panjang." >&2
+        exit 1
+        ;;
+    *.)
+        echo "Subjek commit dilarang diakhiri tanda titik." >&2
+        exit 1
+        ;;
+esac
+
+case "$subject" in
+    feat:*|fix:*|docs:*|style:*|perf:*|test:*|chore:*|release:*) ;;
+    feat\(*\):*|fix\(*\):*|docs\(*\):*|style\(*\):*|perf\(*\):*|test\(*\):*|chore\(*\):*|release\(*\):*) ;;
+    *)
+        echo "Subjek commit wajib mengikuti format <type>(<scope>): <deskripsi>." >&2
+        exit 1
+        ;;
+esac
+
+desc=${subject#*:}
+case "$desc" in
+    " "*)
+        desc=${desc# }
+        ;;
+    *)
+        echo "Subjek commit wajib memuat satu spasi setelah tanda titik dua." >&2
+        exit 1
+        ;;
+esac
+
+case "$desc" in
+    ""|[A-Z]*)
+        echo "Deskripsi commit wajib diisi dan diawali huruf kecil." >&2
+        exit 1
+        ;;
+esac

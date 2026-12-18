@@ -1,0 +1,45 @@
+#!/bin/sh
+set -eu
+LC_ALL=C
+export LC_ALL
+
+branch=$(git symbolic-ref --short HEAD 2>/dev/null || true)
+if [ -z "$branch" ]; then
+    echo "Commit pada kondisi detached HEAD ditolak. Buat branch kerja terlebih dahulu." >&2
+    exit 1
+fi
+
+case "$branch" in
+    main|master)
+        echo "Dilarang commit langsung pada cabang $branch. Mulai pekerjaan dari branch baru (<type>/<kebab-case>)." >&2
+        exit 1
+        ;;
+esac
+
+case "$branch" in
+    feat/*|fix/*|bugfix/*|docs/*|chore/*|perf/*|test/*|release/*) ;;
+    *)
+        echo "Nama branch '$branch' wajib diawali feat/, fix/, bugfix/, docs/, chore/, perf/, test/, atau release/." >&2
+        exit 1
+        ;;
+esac
+
+slug=${branch#*/}
+case "$slug" in
+    ""|-*|*-|*--*|*[A-Z]*|*[!a-z0-9-]*)
+        echo "Deskripsi branch '$slug' wajib memakai kebab-case huruf kecil (a-z, 0-9, dan tanda hubung)." >&2
+        exit 1
+        ;;
+esac
+
+case "$slug" in
+    *phase*|*part*|*step*|*batch*|*wave*|*gelombang*|*refactor*|*clean-code*|*update*|*paritas*|*optimal*)
+        echo "Nama branch '$branch' memuat kata terlarang pada konvensi repositori." >&2
+        exit 1
+        ;;
+esac
+
+staged_rs=$(git diff --cached --name-only --diff-filter=ACM -- '*.rs')
+if [ -n "$staged_rs" ] && command -v cargo >/dev/null 2>&1; then
+    cargo fmt --check
+fi
