@@ -13,7 +13,7 @@ use crate::{
         UuidV7RequestId, X_REQUEST_ID, cors_layer, error_envelope_middleware, frame_options_header,
         nosniff_header, referrer_policy_header, timeout_layer,
     },
-    modules::{audit, auth, inventory, rbac, tenant, users},
+    modules::{accounting, audit, auth, inventory, rbac, tenant, users},
     response::ApiResponse,
 };
 use axum::{Router, extract::State, middleware, response::IntoResponse, routing::get};
@@ -66,6 +66,7 @@ pub fn build_router_with_extra(state: AppState, extra_v1: Option<Router<AppState
         .merge(rbac::routes::router())
         .merge(users::routes::router())
         .merge(inventory::router())
+        .merge(accounting::router())
         .merge(audit::routes::router());
 
     if let Some(extra) = extra_v1 {

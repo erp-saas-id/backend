@@ -137,6 +137,59 @@ async fn seed_tenant_bundle(
     .await
     .unwrap();
 
+    let invoice_id = Uuid::now_v7();
+    let entry_id = Uuid::now_v7();
+
+    sqlx::query(
+        "INSERT INTO invoices (id, tenant_id, invoice_number, customer_name, payment_method, status, total_amount, created_by) \
+         VALUES ($1, $2, $3, 'Pelanggan Uji', 'cash', 'issued', 15000, $4)",
+    )
+    .bind(invoice_id)
+    .bind(tenant_id)
+    .bind(format!("INV-{slug}"))
+    .bind(user_id)
+    .execute(tx.conn())
+    .await
+    .unwrap();
+
+    sqlx::query(
+        "INSERT INTO invoice_items (id, tenant_id, invoice_id, product_id, warehouse_id, quantity, unit_price, subtotal) \
+         VALUES ($1, $2, $3, $4, $5, 10, 1500, 15000)",
+    )
+    .bind(Uuid::now_v7())
+    .bind(tenant_id)
+    .bind(invoice_id)
+    .bind(product_id)
+    .bind(warehouse_id)
+    .execute(tx.conn())
+    .await
+    .unwrap();
+
+    sqlx::query(
+        "INSERT INTO journal_entries (id, tenant_id, entry_number, reference_type, reference_id, description, created_by) \
+         VALUES ($1, $2, $3, 'invoice', $4, 'Jurnal Uji', $5)",
+    )
+    .bind(entry_id)
+    .bind(tenant_id)
+    .bind(format!("JRN-{slug}"))
+    .bind(invoice_id)
+    .bind(user_id)
+    .execute(tx.conn())
+    .await
+    .unwrap();
+
+    sqlx::query(
+        "INSERT INTO journal_lines (id, tenant_id, journal_entry_id, account_id, debit, credit, description) \
+         VALUES ($1, $2, $3, $4, 15000, 0, 'Debit Kas')",
+    )
+    .bind(Uuid::now_v7())
+    .bind(tenant_id)
+    .bind(entry_id)
+    .bind(account_id)
+    .execute(tx.conn())
+    .await
+    .unwrap();
+
     tx.commit().await.unwrap();
     (user_id, role_id, account_id)
 }
@@ -180,6 +233,10 @@ async fn enforces_rls_isolation_across_core_tables() {
         "warehouse_stocks",
         "stock_movements",
         "audit_logs",
+        "invoices",
+        "invoice_items",
+        "journal_entries",
+        "journal_lines",
     ];
 
     let mut tx_a = TenantTx::begin(&ctx.app_pool, tenant_a).await.unwrap();
