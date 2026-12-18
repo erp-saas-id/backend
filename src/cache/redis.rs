@@ -20,6 +20,10 @@ pub struct RedisCache {
 }
 
 impl RedisCache {
+    pub(crate) fn conn_clone(&self) -> ConnectionManager {
+        self.conn.clone()
+    }
+
     pub async fn new(redis_url: &SecretString) -> Result<Self, AppError> {
         let client = redis::Client::open(redis_url.expose_secret())?;
         let conn = ConnectionManager::new(client).await?;

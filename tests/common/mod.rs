@@ -3,12 +3,12 @@
 use axum::{
     Router,
     body::Body,
-    http::{HeaderMap, Request, StatusCode},
+    http::{HeaderMap, Method, Request, StatusCode, header},
 };
 use erp_backend::{AppConfig, AppState, build_router, cache::RedisCache, db::create_pg_pool};
 use http_body_util::BodyExt;
 use secrecy::SecretString;
-use serde_json::Value;
+use serde_json::{Value, json};
 use sqlx::{PgPool, postgres::PgPoolOptions};
 use std::env;
 use tower::ServiceExt;
@@ -112,4 +112,92 @@ pub async fn send_request(router: &Router, req: Request<Body>) -> (StatusCode, H
         serde_json::from_slice(&bytes).expect("response body is not valid JSON")
     };
     (status, headers, json)
+}
+
+pub fn json_request(
+    method: Method,
+    uri: &str,
+    host: &str,
+    cookies: Option<&str>,
+    body: Option<Value>,
+) -> Request<Body> {
+    let mut builder = Request::builder()
+        .method(method)
+        .uri(uri)
+        .header(header::HOST, host);
+
+    if let Some(cookie_hdr) = cookies {
+        builder = builder.header(header::COOKIE, cookie_hdr);
+    }
+
+    match body {
+        Some(payload) => builder
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(payload.to_string()))
+            .unwrap(),
+        None => builder.body(Body::empty()).unwrap(),
+    }
+}
+
+pub fn extract_cookie_value(headers: &HeaderMap, name: &str) -> Option<String> {
+    headers
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .find_map(|raw| {
+            let pair = raw.split(';').next()?.trim();
+            let (k, v) = pair.split_once('=')?;
+            if k == name && !v.is_empty() {
+                Some(v.to_string())
+            } else {
+                None
+            }
+        })
+}
+
+pub async fn register_tenant(
+    ctx: &TestContext,
+    name: &str,
+    slug: &str,
+    email: &str,
+    password: &str,
+) -> Value {
+    ctx.redis.invalidate_tenant_by_slug(slug).await.unwrap();
+    let req = json_request(
+        Method::POST,
+        "/api/v1/auth/register",
+        "localhost:28080",
+        None,
+        Some(json!({
+            "tenantName": name,
+            "tenantSlug": slug,
+            "adminName": format!("{name} Owner"),
+            "adminEmail": email,
+            "adminPassword": password
+        })),
+    );
+    let (status, _, body) = send_request(&ctx.router, req).await;
+    assert_eq!(status, StatusCode::CREATED, "register failed: {body}");
+    body["data"].clone()
+}
+
+pub async fn login_cookies(
+    ctx: &TestContext,
+    slug: &str,
+    email: &str,
+    password: &str,
+) -> (String, String, Value) {
+    let host = format!("{slug}.localhost:28080");
+    let req = json_request(
+        Method::POST,
+        "/api/v1/auth/login",
+        &host,
+        None,
+        Some(json!({ "email": email, "password": password })),
+    );
+    let (status, headers, body) = send_request(&ctx.router, req).await;
+    assert_eq!(status, StatusCode::OK, "login failed: {body}");
+    let access = extract_cookie_value(&headers, "access_token").expect("missing access_token");
+    let refresh = extract_cookie_value(&headers, "refresh_token").expect("missing refresh_token");
+    (access, refresh, body)
 }

@@ -217,3 +217,36 @@ async fn tenant_resolution_handles_ports_headers_cache_and_inactive_state() {
     ctx.redis.invalidate_tenant_by_slug(&slug).await.unwrap();
     ctx.reset().await;
 }
+
+#[tokio::test]
+async fn validation_errors_return_422_with_camel_case_field_array() {
+    let ctx = TestContext::new().await;
+    let req = common::json_request(
+        Method::POST,
+        "/api/v1/auth/register",
+        "localhost:28080",
+        None,
+        Some(serde_json::json!({
+            "tenantName": "X",
+            "tenantSlug": "INVALID SLUG!",
+            "adminName": "A",
+            "adminEmail": "not-an-email",
+            "adminPassword": "123"
+        })),
+    );
+    let (status, _, body) = send_request(&ctx.router, req).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(body["success"], false);
+    assert_eq!(body["message"], "Validation failed");
+    assert_eq!(body["path"], "/api/v1/auth/register");
+
+    let fields: Vec<&str> = body["errors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["field"].as_str().unwrap())
+        .collect();
+    assert!(fields.contains(&"adminEmail"));
+    assert!(fields.contains(&"adminPassword"));
+    assert!(fields.contains(&"tenantSlug"));
+}
