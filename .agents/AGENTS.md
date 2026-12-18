@@ -20,8 +20,8 @@ Referensi kebutuhan produk: `PRD.md`. Referensi kontrak API: `docs/API_CONTRACT.
 
 ## 2. Environment Development & Port Layanan
 
-- Service Docker opsional pada root workspace (`../docker-compose.yml`): `postgres` pada `127.0.0.1:25432` dan `redis` pada `127.0.0.1:26379`.
-- Pengembangan harian lokal dapat memakai shared Docker workstation (`127.0.0.1:5432` dan `127.0.0.1:6379`) lewat konfigurasi `.env`.
+- Infrastruktur layanan lokal menggunakan `../docker-compose.yml` pada root workspace: `postgres` pada `127.0.0.1:25432` dan `redis` pada `127.0.0.1:26379`.
+- Repositori `backend` disusun sebagai virtual Cargo Workspace dengan layanan aktif sementara pada `services/monolith/`.
 - Aplikasi backend (`127.0.0.1:28080`) dijalankan native di terminal host tanpa container aplikasi.
 
 ---

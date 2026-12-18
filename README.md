@@ -14,7 +14,7 @@ Cakupan modul bisnis yang berjalan mencakup manajemen profil tenant, autentikasi
 
 - Toolchain Rust (`rustc` dan `cargo`)
 - `sqlx-cli` dengan fitur `postgres`
-- PostgreSQL 16 dan Redis 8 (melalui layanan shared Docker lokal di `127.0.0.1:5432` dan `127.0.0.1:6379`, atau container proyek terisolasi pada port `25432` dan `26379`)
+- PostgreSQL 16 (`127.0.0.1:25432`) dan Redis 8 (`127.0.0.1:26379`) melalui `docker compose up -d` dari root workspace
 
 ## Konfigurasi & Menjalankan Lokal
 
@@ -34,7 +34,7 @@ cp .env.example .env
 
 ```bash
 cargo run --bin db_init
-sqlx migrate run
+sqlx migrate run --source services/monolith/migrations
 ```
 
 4. Jalankan server API dari terminal host (default mendengarkan di `127.0.0.1:28080`):
@@ -46,11 +46,11 @@ cargo run
 ## Pemeriksaan & Pengujian
 
 ```bash
-cargo fmt --check
-cargo clippy --all-targets --all-features -- -D warnings
-cargo test --lib
-cargo test --test '*' -- --test-threads=1
-cargo build
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+cargo test --workspace --lib
+cargo test --workspace --test '*' -- --test-threads=1
+cargo build --workspace
 ```
 
 ## Referensi Teknis

@@ -3,7 +3,7 @@
 ## [SELESAI] Tahap 1: Backend Foundation & Multi-Tenancy (Rust + PostgreSQL RLS)
 
 - [x] Inisialisasi proyek Cargo (`backend/`) dengan Axum, Tower, SQLx, dan Redis
-- [x] Setup `docker-compose.yml` di root workspace dengan service `postgres` (`25432`) dan `redis` (`26379`) berdampingan dengan shared Docker lokal (`5432`/`6379`)
+- [x] Setup `docker-compose.yml` di root workspace dengan service `postgres` (`25432`) dan `redis` (`26379`)
 - [x] Setup migrasi SQLx dan skema inti (tabel global `tenants` dan `permissions`, serta 14 tabel spesifik tenant) beserta `db_init` lintas OS
 - [x] Terapkan PostgreSQL `FORCE ROW LEVEL SECURITY` (`USING` dan `WITH CHECK`) pada seluruh 14 tabel terkait tenant
 - [x] Implementasi extractor `TenantContext` dari subdomain header `Host` (strip port) dan fallback kondisional `X-Tenant-Slug`

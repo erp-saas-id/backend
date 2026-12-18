@@ -1,22 +1,20 @@
-[package]
-name = "erp-backend"
+[workspace]
+resolver = "3"
+members = ["services/monolith"]
+default-members = ["services/monolith"]
+
+[workspace.package]
 version = "0.1.0"
 edition = "2024"
-default-run = "erp-backend"
 
-[lib]
-name = "erp_backend"
-path = "src/lib.rs"
+[workspace.lints.rust]
+unsafe_code = "forbid"
 
-[[bin]]
-name = "erp-backend"
-path = "src/main.rs"
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
 
-[[bin]]
-name = "db_init"
-path = "src/bin/db_init.rs"
-
-[dependencies]
+[workspace.dependencies]
 anyhow = "1"
 argon2 = { version = "0.5", features = ["std"] }
 axum = { version = "0.8", features = ["macros"] }
@@ -25,6 +23,7 @@ base64 = "0.22"
 chrono = { version = "0.4", features = ["serde"] }
 dotenvy = "0.15"
 http = "1"
+http-body-util = "0.1"
 jsonwebtoken = "9"
 rand = "0.8"
 redis = { version = "0.29", features = ["tokio-comp", "connection-manager"] }
@@ -42,14 +41,3 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 uuid = { version = "1", features = ["v7", "v4", "serde"] }
 validator = { version = "0.20", features = ["derive"] }
-
-[dev-dependencies]
-http-body-util = "0.1"
-tower = { version = "0.5", features = ["util"] }
-
-[lints.rust]
-unsafe_code = "forbid"
-
-[lints.clippy]
-unwrap_used = "deny"
-expect_used = "deny"

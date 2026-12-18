@@ -41,5 +41,5 @@ esac
 
 staged_rs=$(git diff --cached --name-only --diff-filter=ACM -- '*.rs')
 if [ -n "$staged_rs" ] && command -v cargo >/dev/null 2>&1; then
-    cargo fmt --check
+    cargo fmt --all --check
 fi
