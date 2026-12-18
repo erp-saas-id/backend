@@ -29,6 +29,10 @@ impl FromRequestParts<AppState> for TenantContext {
         parts: &mut Parts,
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
+        if let Some(existing) = parts.extensions.get::<TenantContext>() {
+            return Ok(existing.clone());
+        }
+
         let host = parts
             .headers
             .get(header::HOST)
@@ -45,7 +49,9 @@ impl FromRequestParts<AppState> for TenantContext {
             state.config.trust_tenant_header,
         )?;
 
-        resolve_tenant_by_slug(state, &slug).await
+        let tenant = resolve_tenant_by_slug(state, &slug).await?;
+        parts.extensions.insert(tenant.clone());
+        Ok(tenant)
     }
 }
 

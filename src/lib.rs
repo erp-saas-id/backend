@@ -3,6 +3,7 @@ pub mod config;
 pub mod db;
 pub mod error;
 pub mod http;
+pub mod modules;
 pub mod response;
 pub mod state;
 
@@ -12,6 +13,7 @@ use crate::{
         UuidV7RequestId, X_REQUEST_ID, cors_layer, error_envelope_middleware, frame_options_header,
         nosniff_header, referrer_policy_header, timeout_layer,
     },
+    modules::{auth, rbac, tenant, users},
     response::ApiResponse,
 };
 use axum::{Router, extract::State, middleware, response::IntoResponse, routing::get};
@@ -57,7 +59,13 @@ pub fn build_router(state: AppState) -> Router {
 }
 
 pub fn build_router_with_extra(state: AppState, extra_v1: Option<Router<AppState>>) -> Router {
-    let mut api_v1 = Router::new().route("/health", get(health_handler));
+    let mut api_v1 = Router::new()
+        .route("/health", get(health_handler))
+        .merge(auth::routes::router())
+        .merge(tenant::routes::router())
+        .merge(rbac::routes::router())
+        .merge(users::routes::router());
+
     if let Some(extra) = extra_v1 {
         api_v1 = api_v1.merge(extra);
     }
