@@ -1,100 +1,112 @@
 # AGENTS.md
 
 > [!IMPORTANT]
-> Agent wajib mematuhi aturan global yang didefinisikan pada global configuration (`C:\Users\<nama user>\.gemini\config\AGENTS.md`) serta aturan lokal dalam dokumen ini secara bersamaan tanpa kecuali.
+> Agent wajib mematuhi aturan global pada `~/.gemini/config/AGENTS.md` (atau `%USERPROFILE%\.gemini\config\AGENTS.md` di Windows) serta aturan lokal dalam dokumen ini secara bersamaan tanpa kecuali.
 
-Konvensi global untuk pengembangan **Decoupled Multi-Tenant ERP System**. Referensi requirement lengkap: `PRD.md`. Referensi API contract: `docs/API_CONTRACT.md`.
+Konvensi global untuk pengembangan **Decoupled Multi-Tenant ERP System**. Referensi kebutuhan produk: `PRD.md`. Referensi kontrak API: `docs/API_CONTRACT.md`.
 
 ---
 
 ## 1. Tech Stack
 
-| Layer         | Teknologi                                                           |
-| ------------- | ------------------------------------------------------------------- |
-| Backend       | NestJS (TypeScript), Prisma, PostgreSQL, Redis                      |
-| Frontend      | Next.js (App Router, TypeScript), Tailwind CSS, Shadcn/ui, Zustand  |
-| Auth          | JWT via HTTP-Only Cookie, refresh token di Redis                    |
-| Multi-Tenancy | Shared Table + `tenant_id` + PostgreSQL RLS, resolusi via subdomain |
+| Layer | Teknologi |
+| :--- | :--- |
+| Backend | Rust (`axum`, `tower`, `tower-http`), `sqlx` (PostgreSQL 16), Redis 8 (`ConnectionManager`) |
+| Frontend | Next.js (App Router, TypeScript), Tailwind CSS, Shadcn/ui, Zustand |
+| Auth | `Argon2id`, Access JWT via HTTP-Only Cookie (+ Bearer fallback), Opaque Refresh Token ter-hash di Redis dengan rotasi |
+| RBAC | Atomik granular permission (`module:resource:action`, tanpa `:manage`), dievaluasi dari Redis cache (fallback `TenantTx` DB) |
+| Multi-Tenancy | Shared Table + `tenant_id` + PostgreSQL `FORCE RLS` (`USING` & `WITH CHECK`), extractor `TenantContext` + `TenantTx` |
 
 ---
 
 ## 2. Environment Development
 
-- Service Docker aktif: `postgres`, `redis` saja (`docker-compose.yml` di root).
-- Backend dan frontend dijalankan native di host, bukan di container.
-- Environment variable backend mengarah ke port container yang di-expose ke host (`localhost:5432`, `localhost:6379`).
+- Service Docker opsional pada root `docker-compose.yml`: `postgres` (`127.0.0.1:25432`) dan `redis` (`127.0.0.1:26379`).
+- Pengembangan harian lokal dapat memakai shared Docker workstation (`127.0.0.1:5432` dan `127.0.0.1:6379`) lewat konfigurasi `backend/.env`.
+- Aplikasi backend (`127.0.0.1:28080`) dan frontend (`127.0.0.1:23000`) dijalankan native di terminal host, bukan di dalam container aplikasi.
 
 ---
 
 ## 3. Struktur Folder
 
-```
+```text
 root-project/
 ├── frontend/
 ├── backend/
+│   ├── migrations/
 │   ├── docs/
 │   │   └── API_CONTRACT.md
+│   ├── src/
+│   │   ├── bin/
+│   │   ├── cache/
+│   │   ├── db/
+│   │   ├── http/
+│   │   └── modules/
+│   ├── tests/
 │   ├── .agents/
 │   │   ├── AGENTS.md
 │   │   └── workflows/
 │   │       └── INSTRUCTION.md
+│   ├── Cargo.toml
 │   ├── PRD.md
-│   └── ...
+│   └── README.md
 ├── .github/
 │   └── profile/
 │       └── README.md
+├── README.md
 └── docker-compose.yml
 ```
 
-- `backend/docs/` berisi dokumen referensi teknis (`API_CONTRACT.md`), di-load on-demand melalui `@path` syntax, bukan dibaca penuh di awal task.
-- `frontend/` dan `backend/` adalah project independen, masing-masing dengan `package.json` dan `.env` sendiri.
+- `backend/docs/` berisi dokumen referensi teknis (`API_CONTRACT.md`).
+- `frontend/` dan `backend/` adalah proyek independen dengan manifest dan `.env` sendiri.
 
 ---
 
-## 4. Konvensi Backend (NestJS)
+## 4. Konvensi Backend (Rust + Axum + SQLx)
 
-- Pattern layer: Controller → Service → Repository. Query database tidak boleh langsung di Controller atau Service.
-- Tenant context: `AsyncLocalStorage` menyimpan `tenant_id` per request, di-set melalui middleware yang membaca subdomain.
-- Setiap query melalui Prisma Client Extension yang menjalankan `SET LOCAL app.current_tenant_id` dalam transaction sama dengan query utama.
-- RBAC: guard `@Roles()` dan `@Permissions()` pada level Controller method, tidak ada authorization check manual di dalam Service.
-- Mutasi stok: wajib dalam database transaction dengan `SELECT ... FOR UPDATE` pada baris terkait.
-- Invoice dan jurnal akuntansi: dibuat dalam satu database transaction, tidak menggunakan Event Emitter untuk proses ini.
-- Response format: mengikuti `docs/API_CONTRACT.md`, tidak boleh menyimpang tanpa update dokumen tersebut terlebih dahulu.
+- Pattern layer: Handler (`routes.rs`) -> Service (`service.rs`) -> Repository (`repo.rs`). Kueri basis data tidak boleh ditempatkan di handler, dan logika bisnis serta aturan transaksi tidak boleh ditempatkan di handler.
+- Konteks tenant dioper eksplisit lewat extractor `TenantContext` dan dibungkus ke `TenantTx::begin(&pool, tenant_id)` yang langsung mengeksekusi parameterized `SELECT set_config('app.current_tenant_id', $1, true)` pada transaksi yang sama.
+- Dilarang memakai `SELECT *` pada kueri aplikasi; sebutkan seluruh kolom secara eksplisit dan gunakan query terketik `sqlx::query_as`.
+- Otorisasi endpoint wajib menggunakan guard granular permission (`require_all_permissions` / `require_any_permissions`) berbasis Redis cache tanpa `:manage` dan memeriksa kecocokan `claims.tenant_id == tenant.id`.
+- Mutasi stok wajib dijalankan dalam `TenantTx` dengan penguncian baris `SELECT ... FOR UPDATE` dalam urutan deterministik `(warehouse_id ASC, product_id ASC)` dan mencatat `audit_logs` pada transaksi yang sama.
+- Invoice dan jurnal akuntansi double-entry dibuat secara synchronous dalam satu `TenantTx`, tanpa Event Emitter asinkron.
+- Format response wajib mematuhi `docs/API_CONTRACT.md` (`/api/v1`, JSON `camelCase`, angka moneter integer `BIGINT`).
+- Seluruh berkas baru mematuhi batas baris SRP (`routes.rs` <= 350, `service.rs` <= 450, `repo.rs` <= 500, fungsi <= 50 baris) tanpa trait 1:1 spekulatif.
 
 ---
 
 ## 5. Konvensi Frontend (Next.js)
 
 - Resolusi tenant: subdomain middleware, tidak menggunakan dynamic route `[tenantId]`.
-- State management global: Zustand. State lokal komponen tetap pakai `useState`/`useReducer`.
+- State management global: Zustand. State lokal komponen tetap memakai `useState`/`useReducer`.
 - Komponen UI: Shadcn/ui sebagai basis, kustomisasi lewat Tailwind, tidak membuat komponen UI dasar dari nol jika varian Shadcn/ui tersedia.
 
 ---
 
 ## 6. Git Workflow
 
-- Commit dilakukan otomatis oleh agent tanpa perlu persetujuan eksplisit per commit.
-- Push ke remote wajib persetujuan eksplisit dari user.
-- Sebelum eksekusi task yang mengubah branch, agent konfirmasi nama branch ke user terlebih dahulu.
-- Format commit: Conventional Commits (`feat:`, `fix:`, `chore:`, `refactor:`, `docs:`).
-- Prettier dijalankan sebelum setiap commit.
+- Commit lokal dilakukan per cakupan logis tanpa perlu persetujuan terpisah setelah rencana disetujui.
+- Push ke remote wajib persetujuan eksplisit dari pengguna.
+- Sebelum eksekusi task yang membuat branch, konfirmasi nama branch ke pengguna terlebih dahulu.
+- Format commit: Conventional Commits Bahasa Indonesia imperatif (`feat:`, `fix:`, `chore:`, `docs:`, `test:`).
+- Jalankan `cargo fmt --check` dan `cargo clippy --all-targets --all-features -- -D warnings` sebelum commit.
 
 ---
 
-## 7. Token Efficiency
+## 7. Efisiensi Konteks
 
-- Baca hanya file yang relevan dengan task berjalan, bukan seluruh isi `docs/`.
-- Dokumen referensi (`API_CONTRACT.md`, `PRD.md`) di-load via `@path` sesuai kebutuhan step, bukan di-load penuh di awal sesi.
+- Baca hanya berkas yang relevan dengan tugas berjalan, bukan seluruh isi `docs/` secara sekaligus.
+- Rujuk dokumen teknis (`API_CONTRACT.md`, `PRD.md`) sesuai kebutuhan bagian yang dikerjakan.
 
 ---
 
 ## 8. Batasan Eksekusi
 
-- Implementasi mengikuti tahapan pada `INSTRUCTION.md`, tidak boleh melompati fase tanpa instruksi atau persetujuan eksplisit dari user.
-- Perubahan pada keputusan arsitektur (multi-tenancy strategy, ORM, format response, dsb.) wajib update `PRD.md` terlebih dahulu sebelum implementasi menyesuaikan.
+- Implementasi mengikuti tahapan pada `INSTRUCTION.md`, tidak melompati tahapan tanpa instruksi atau persetujuan pengguna.
+- Perubahan keputusan arsitektur (strategi multi-tenancy, stack backend, model permission, format response) wajib memperbarui `PRD.md` dan `API_CONTRACT.md` beriringan sebelum atau bersamaan dengan implementasi.
 
 ## Referensi Dokumen
 
 - Requirement lengkap: @PRD.md
-- API contract & response format: @docs/API_CONTRACT.md
+- Kontrak API & format response: @docs/API_CONTRACT.md
 - Tahapan implementasi: @.agents/workflows/INSTRUCTION.md
