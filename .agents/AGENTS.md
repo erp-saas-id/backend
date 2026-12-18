@@ -31,11 +31,9 @@ Referensi kebutuhan produk: `PRD.md`. Referensi kontrak API: `docs/API_CONTRACT.
 ```text
 .agents/
 ├── AGENTS.md
-├── rules/
-│   ├── standar-rust-dan-basis-data.md
-│   └── workflow-dan-dokumentasi.md
-└── workflows/
-    └── INSTRUCTION.md
+└── rules/
+    ├── standar-rust-dan-basis-data.md
+    └── workflow-dan-dokumentasi.md
 ```
 
 Rincian aturan arsitektur kode dan basis data tersedia pada `.agents/rules/standar-rust-dan-basis-data.md`, sedangkan aturan Git, hook `.githooks/`, dan standar penulisan dokumen tersedia pada `.agents/rules/workflow-dan-dokumentasi.md`.
@@ -44,5 +42,5 @@ Rincian aturan arsitektur kode dan basis data tersedia pada `.agents/rules/stand
 
 ## 4. Batasan Eksekusi
 
-- Implementasi mengikuti tahapan pada `.agents/workflows/INSTRUCTION.md` dan hanya dimulai dari branch baru selain `main`/`master`.
+- Setiap pekerjaan implementasi hanya dimulai dari branch baru selain `main`/`master`.
 - Perubahan keputusan arsitektur (strategi multi-tenancy, model permission, format response, atau skema tabel) wajib memperbarui `PRD.md`, `docs/API_CONTRACT.md`, dan `docs/database/ERD.md` beriringan.
