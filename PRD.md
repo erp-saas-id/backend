@@ -83,12 +83,10 @@ Layanan infrastruktur lokal menggunakan `docker-compose.yml` pada root workspace
 
 ```text
 root-project/
-├── .agents/
 ├── .githooks/
 ├── .github/
 ├── frontend/
 ├── backend/
-│   ├── .agents/
 │   ├── .githooks/
 │   ├── docs/
 │   │   ├── API_CONTRACT.md
